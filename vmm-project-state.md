@@ -49,7 +49,7 @@ The working state around the plan page and the docs. The plan page holds the roa
 
 ## Active Task State & Known Regressions
 
-- **2026-11-28: second-opinion audit (credit job 39, branch `docs/second-opinion-audit-2026-11`).** An outside model read tracked source at be44e32 in three calls: core plus backend-smf (16 findings), engine plus `schema/` (21), and the front ends (`crates/cli`, `crates/app`, `scripts/`, `packaging/`), which came back empty. Every finding was checked against the code: 37 in all, 28 confirmed, 5 plausible (read, not run), 4 dropped. They are carded as Next Up I to P, worst first; nothing was fixed. The front ends were not audited: the smaller rerun the method asks for would have passed the job's $10 cap. $8.62 at list price. Docs only.
+- **2026-11-28/29: second-opinion audit (credit job 39, branch `docs/second-opinion-audit-2026-11`).** An outside model read tracked source at be44e32 across four non-empty calls: core plus backend-smf (16 findings), engine plus `schema/` (21), and the front ends split into `fronts-app` (`crates/app`, 14) and `fronts-cli-scripts` (`crates/cli`, `scripts/`, `packaging/`, 12) after an initial combined `fronts` call came back empty. Every finding was checked against the code: 63 in all, 53 confirmed, 5 plausible (read, not run), 5 dropped. They are carded as Next Up I to T, worst first (I–P from core/backend/engine; Q–T from the front-ends rerun); nothing was fixed. $11.60 at list price. Docs only.
 
 - **2026-11-28: docs corrected against the code (`[docs-check-2026-11]`, branch `docs/docs-check-fixes`).** SECURITY.md, README, CONTRIBUTING, the PR template, `docs/ai.md` and `docs/safety-model.md` now agree with the code: the app writes what the safety model's "Written by the app" table lists, connects only to GitHub (WinHTTP, HTTPS) for update checks and downloads, runs `Deploy.exe` only for a deploy, and gates both `apply_plan` and `start_deploy` behind "Let AI tools make changes". Docs only.
 
@@ -104,7 +104,7 @@ The working state around the plan page and the docs. The plan page holds the roa
 
 ## Next Up
 
-Order (owner, 2026-11-18: "go with current defaults"): B to D before E9 (A, main builds, is done), as the QA tour suggests, then E to H, which can ride along with E9. I to P come from the 2026-11 second-opinion audit (credit job 39, added 2026-11-28 at the end, worst first; not yet ordered by the owner). B to G come from the 0.2.0 QA tour (https://claude.ai/artifact/996eamhMj5pKnfpqTXW6Rj); the finding ids are the tour's. Each card still starts only when the owner says go.
+Order (owner, 2026-11-18: "go with current defaults"): B to D before E9 (A, main builds, is done), as the QA tour suggests, then E to H, which can ride along with E9. I to T come from the 2026-11 second-opinion audit (credit job 39, I–P added 2026-11-28 and Q–T added 2026-11-29 from the front-ends rerun, worst first; not yet ordered by the owner). B to G come from the 0.2.0 QA tour (https://claude.ai/artifact/996eamhMj5pKnfpqTXW6Rj); the finding ids are the tour's. Each card still starts only when the owner says go.
 
 ### B. Undo and confirm for one-click actions
 
@@ -165,6 +165,22 @@ Recognise a Steam install named with --game, so vmm play works there, and stop s
 ### P. AI deploys are journaled, and status checks say what they mean
 
 Record an AI tool's deploy with the user's request, as README.md says every AI change is. The AI app check, the privacy redaction in diagnostics and the status line's quick cache each get a small fix. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-records-and-checks.md`
+
+### Q. Window close and Steam Play fallback wait for a deploy
+
+Refuse closing the window while Deploy.exe runs (today only an SMF update blocks close), recheck for an active deploy in the Steam Play fallback chooser, and add unit tests for `steam_launch.rs`. Companion to J. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-window-close-and-steam-play.md`
+
+### R. Window UI fixes: option picker, Copy buttons, AI check notes, pass picker and Setups scroll
+
+Fix unusable select options being dropped on Save and default index dirty tracking in the Edit sheet, non-copying zero-width Copy fields in Settings, AI check overwriting connect/disconnect notes, stale pass picks breaking `Pass::begin`, unscrollable Setups sheet clipping, and minor drag-cancel and Auto-sort note bugs. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-window-ui-and-sheet-fixes.md`
+
+### S. CLI and MCP: apply_plan game lookup, flag parsing, error reporting and deploy tests
+
+Resolve `plan_game` in MCP `apply_plan` when `game` is omitted, reject `=value` on boolean flags, fix `vmm <cmd> --help`, stop swallowing explicit `--game`/`game` errors in `setups` and MCP status tools, and add golden/MCP tests for deploy, play-with-deploy and update/smf commands. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-cli-mcp-fixes-and-tests.md`
+
+### T. Packaging, PATH quoting and smoke-script hygiene
+
+Stop the Inno installer from deleting idle binaries before `[Files]` backup, dispose the zip handle in `package.ps1`, set scratch env vars before `--version` in `smoke-mouse-clicks.ps1`, document `--example fake-deploy` for smoke tests, and handle quoted `;` entries and tests in `cli_path.rs`. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-packaging-path-and-smoke-hygiene.md`
 
 ## Context Compaction Checklist
 
