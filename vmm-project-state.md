@@ -49,6 +49,8 @@ The working state around the plan page and the docs. The plan page holds the roa
 
 ## Active Task State & Known Regressions
 
+- **2026-11-28/29: second-opinion audit (credit job 39, branch `docs/second-opinion-audit-2026-11`).** An outside model read tracked source at be44e32 across four non-empty calls: core plus backend-smf (16 findings), engine plus `schema/` (21), and the front ends split into `fronts-app` (`crates/app`, 14) and `fronts-cli-scripts` (`crates/cli`, `scripts/`, `packaging/`, 12) after an initial combined `fronts` call came back empty. Every finding was checked against the code: 63 in all, 53 confirmed, 5 plausible (read, not run), 5 dropped. They are carded as Next Up I to T, worst first (I–P from core/backend/engine; Q–T from the front-ends rerun); nothing was fixed. $11.60 at list price. Docs only.
+
 - **2026-11-28: docs corrected against the code (`[docs-check-2026-11]`, branch `docs/docs-check-fixes`).** SECURITY.md, README, CONTRIBUTING, the PR template, `docs/ai.md` and `docs/safety-model.md` now agree with the code: the app writes what the safety model's "Written by the app" table lists, connects only to GitHub (WinHTTP, HTTPS) for update checks and downloads, runs `Deploy.exe` only for a deploy, and gates both `apply_plan` and `start_deploy` behind "Let AI tools make changes". Docs only.
 
 - **2026-11-25: dev builds and scratch mode (`[app-scratch-safety]` wave, owner decision 2026-11-24 in agentic-instructions; branch `fix/scratch-safety`).** `crates/engine/build.rs` marks the release build: release profile and built by GitHub Actions or from the shared checkout `...\JAMARQ\Apps\vaexil-mod-manager`. Every other build (debug, any worktree build) is a dev build: data in `%LOCALAPPDATA%\Vaexil Mod Manager Dev`, no real game/Steam/AI-app discovery (only the override folders), no self-update check or install, no PATH change. `vmm version` reports `release` or `dev`. `crates/engine/src/scratch.rs`: `VAEXIL_MOD_MANAGER_SCRATCH=1` (always on in the engine's own tests) makes every front end refuse to start (`scratch.refused`, a new error code in `schema/errors.json`) unless `_DATA_DIR` (alias `_DATA`), `_GAME`, `_STEAM` and `_AI_APPS` are named and none is inside the app's real or dev folder, `%APPDATA%`, the real Steam or an AI app's folders; it refuses all network (`_NETWORK=offline` does that alone), PATH writes and `steam://` links. The data folder gets a protected DACL with one entry, full control for the current user (no SYSTEM or Administrators: nothing else, the installer included, uses it), at creation and at every launch; the installed release's folder gets it on its first launch after updating. The CLI golden and MCP tests and both smoke scripts set all four folders plus scratch. There was no single-instance lock to separate: the installed app and a dev build shared only the data folder, PATH and the Steam and AI app registrations, all now kept apart. No `_SECRETS`: the app keeps no secrets. There is no AGENTS.md in this repo; the recipe is in CONTRIBUTING.md and `docs/safety-model.md`.
@@ -102,7 +104,7 @@ The working state around the plan page and the docs. The plan page holds the roa
 
 ## Next Up
 
-Order (owner, 2026-11-18: "go with current defaults"): B to D before E9 (A, main builds, is done), as the QA tour suggests, then E to H, which can ride along with E9. B to G come from the 0.2.0 QA tour (https://claude.ai/artifact/996eamhMj5pKnfpqTXW6Rj); the finding ids are the tour's. Each card still starts only when the owner says go.
+Order (owner, 2026-11-18: "go with current defaults"): B to D before E9 (A, main builds, is done), as the QA tour suggests, then E to H, which can ride along with E9. I to T come from the 2026-11 second-opinion audit (credit job 39, I–P added 2026-11-28 and Q–T added 2026-11-29 from the front-ends rerun, worst first; not yet ordered by the owner). B to G come from the 0.2.0 QA tour (https://claude.ai/artifact/996eamhMj5pKnfpqTXW6Rj); the finding ids are the tour's. Each card still starts only when the owner says go.
 
 ### B. Undo and confirm for one-click actions
 
@@ -131,6 +133,54 @@ The tour's C group; tiny, fits any PR. C1 `vmm mods` columns drift with long ids
 ### H. A warning when Deploy.exe goes quiet
 
 A deploy whose `Deploy.exe` has no window and whose log stops growing is never flagged; the band just says it's deploying. Warn after a quiet spell and offer to end it after a confirm that rechecks it is the same process, the way Modlist Launcher handles a hung MO2 (modlist-launcher#21: "Not responding" after 60 s, End MO2). Real deploys take 15 to 30 minutes with long silent stretches, so measure the longest normal gap in `logs\deploy-*.log` before picking the threshold. Source: win: Vaexil Mod Manager session, 2026-10-25.
+
+### I. Keep what the app can't read in its own files
+
+Stop setups.json from losing a setup or a pass batch it can't read, which the next save then erases for good. The same pattern hides an unreadable deploy-state.json and a broken plan file. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-keep-unreadable-entries.md`
+
+### J. Edits and Play wait for a deploy, an SMF update or the game
+
+Refuse mod switches, options, load-order saves, setups and pass steps while Deploy.exe or an SMF update runs, and refuse Play as-is while HITMAN runs. Today only Deploy, Play-with-deploy and plan apply check, and not all of them check everything. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-edits-wait-for-deploy.md`
+
+### K. Scratch mode refuses parent folders, plan files for real games and the desktop Claude folder
+
+Close three gaps in the dev-build guard: a data folder that contains a real one, a saved plan naming a real game, and the Claude desktop app's own folder. One of them lets a mistyped `_DATA_DIR` lock down the whole of `%LOCALAPPDATA%`. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-scratch-guard-gaps.md`
+
+### L. Self-update URL check and tests for both downloaders
+
+Refuse a feed URL with dot segments, a query or a fragment, and add tests for the installer and SMF download checks, which today run only on a real PC. Both downloaders' SHA-256 checks and the stale cleanThumbs.dat set-aside have no test. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-update-downloads-hardening.md`
+
+### M. Mod manifests: content folders stay inside the mod, and options follow SMF
+
+Keep a manifest's content folders inside its mod folder on Windows, and treat an option whose required mods are off as unchosen, as SMF does. Several smaller option and version-range gaps go with them. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-manifest-folders-and-options.md`
+
+### N. Duplicate mod ids and self-referencing rules
+
+Say so when two mod folders share an id or the load order lists one twice, instead of failing every reorder. A rule naming its own mod leaves a warning Auto-sort can never clear. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-duplicate-ids-and-self-rules.md`
+
+### O. Steam: the right store for --game, an honest Play-button state, and VDF edge cases
+
+Recognise a Steam install named with --game, so vmm play works there, and stop showing Steam's Play button as connected when its launch options point at an old copy of the app. A few VDF reader and writer edge cases go with them. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-steam-store-and-vdf.md`
+
+### P. AI deploys are journaled, and status checks say what they mean
+
+Record an AI tool's deploy with the user's request, as README.md says every AI change is. The AI app check, the privacy redaction in diagnostics and the status line's quick cache each get a small fix. Source: 2026-11 second-opinion audit (credit job 39), checked 2026-11-28. Brief: `docs/feature-briefs/audit-records-and-checks.md`
+
+### Q. Window close and Steam Play fallback wait for a deploy
+
+Refuse closing the window while Deploy.exe runs (today only an SMF update blocks close), recheck for an active deploy in the Steam Play fallback chooser, and add unit tests for `steam_launch.rs`. Companion to J. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-window-close-and-steam-play.md`
+
+### R. Window UI fixes: option picker, Copy buttons, AI check notes, pass picker and Setups scroll
+
+Fix unusable select options being dropped on Save and default index dirty tracking in the Edit sheet, non-copying zero-width Copy fields in Settings, AI check overwriting connect/disconnect notes, stale pass picks breaking `Pass::begin`, unscrollable Setups sheet clipping, and minor drag-cancel and Auto-sort note bugs. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-window-ui-and-sheet-fixes.md`
+
+### S. CLI and MCP: apply_plan game lookup, flag parsing, error reporting and deploy tests
+
+Resolve `plan_game` in MCP `apply_plan` when `game` is omitted, reject `=value` on boolean flags, fix `vmm <cmd> --help`, stop swallowing explicit `--game`/`game` errors in `setups` and MCP status tools, and add golden/MCP tests for deploy, play-with-deploy and update/smf commands. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-cli-mcp-fixes-and-tests.md`
+
+### T. Packaging, PATH quoting and smoke-script hygiene
+
+Stop the Inno installer from deleting idle binaries before `[Files]` backup, dispose the zip handle in `package.ps1`, set scratch env vars before `--version` in `smoke-mouse-clicks.ps1`, document `--example fake-deploy` for smoke tests, and handle quoted `;` entries and tests in `cli_path.rs`. Source: 2026-11 second-opinion audit (credit job 39, front-ends rerun), checked 2026-11-29. Brief: `docs/feature-briefs/audit-packaging-path-and-smoke-hygiene.md`
 
 ## Context Compaction Checklist
 
