@@ -18,17 +18,45 @@
 //! The variables: `_DATA_DIR` (`_DATA` is the old name and still works),
 //! `_GAME`, `_STEAM`, `_AI_APPS`, `_NETWORK` (`live` or `offline`) and
 //! `_SCRATCH`, each after `VAEXIL_MOD_MANAGER`.
+//!
+//! The rules every JAMARQ app shares come from the app kit's scratch guard
+//! (`scratch_guard`, copied unchanged; [`check_with`] runs its `resolve`): a
+//! dev build never uses a folder named like the installed app's, and scratch
+//! keeps the data folder out of `%APPDATA%`, `%LOCALAPPDATA%` (its `Temp`
+//! aside) and `~/.config/jamarq`. This file adds what only this app has: the
+//! game, Steam and AI app folders, the real PATH, and the private data folder.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use vmm_core::error::{ErrorCode, VmmError};
 
+use crate::scratch_guard::{self, Identity, Platform};
+
 pub const PREFIX: &str = "VAEXIL_MOD_MANAGER_";
 /// The release build's data folder, under `%LOCALAPPDATA%`.
 pub const RELEASE_FOLDER: &str = "Vaexil Mod Manager";
 /// A dev build's data folder, under `%LOCALAPPDATA%`.
 pub const DEV_FOLDER: &str = "Vaexil Mod Manager Dev";
+
+/// The release app's id for the kit's scratch guard. Windows has no bundle
+/// id; this names the app the way the Mac apps' ids do and never changes.
+const RELEASE_ID: &str = "com.jamarq.vaexil-mod-manager";
+
+/// Who this app is to the kit's scratch guard. The release folder's name is
+/// its legacy folder, so a dev or scratch run refuses any path through a
+/// folder called `Vaexil Mod Manager` (the data folder, the install folder).
+const IDENTITY: Identity = Identity {
+    name: "Vaexil Mod Manager",
+    prefix: "VAEXIL_MOD_MANAGER",
+    release_id: RELEASE_ID,
+    app_id: if option_env!("VMM_RELEASE_IDENTITY").is_some() {
+        RELEASE_ID
+    } else {
+        "com.jamarq.vaexil-mod-manager.dev"
+    },
+    legacy_folders: &[RELEASE_FOLDER],
+};
 
 /// The folders scratch mode needs named.
 const REQUIRED: [&str; 4] = ["DATA_DIR", "GAME", "STEAM", "AI_APPS"];
@@ -221,7 +249,7 @@ pub fn check_with(var: impl Fn(&str) -> Option<OsString>, scratch: bool, real: &
         return Err(refused(format!("{PREFIX}NETWORK is {}; use live or offline.", n.to_string_lossy())));
     }
     if !scratch {
-        return Ok(());
+        return kit_check(&var, scratch, real);
     }
     if var("NETWORK").is_some_and(|n| n == "live") {
         return Err(refused(format!(
@@ -258,7 +286,26 @@ pub fn check_with(var: impl Fn(&str) -> Option<OsString>, scratch: bool, real: &
             return Err(refused("The AI apps folder is on the real PATH; name a throwaway folder instead."));
         }
     }
-    Ok(())
+    kit_check(&var, scratch, real)
+}
+
+/// The app kit's shared rules for the data folder and the variables, on top
+/// of the checks above. Scratch is this file's decision ([`active`]), passed
+/// on as `_SCRATCH=1`; the data folder is `_DATA_DIR` or the old `_DATA`.
+fn kit_check(var: &impl Fn(&str) -> Option<OsString>, scratch: bool, real: &Real) -> Result<(), VmmError> {
+    let base = real.local_appdata.clone().unwrap_or_else(std::env::temp_dir);
+    let platform_dir = base.join(if release_build() { RELEASE_FOLDER } else { DEV_FOLDER });
+    let get = |key: &str| -> Option<String> {
+        let value = match key.strip_prefix(PREFIX)? {
+            "SCRATCH" => scratch.then(|| OsString::from("1")),
+            "DATA_DIR" => var("DATA_DIR").or_else(|| var("DATA")),
+            other => var(other),
+        };
+        value.map(|v| v.to_string_lossy().into_owned())
+    };
+    scratch_guard::resolve(&IDENTITY, &get, &Platform { data_dir: &platform_dir, cache_dir: None }, false)
+        .map(|_| ())
+        .map_err(refused)
 }
 
 /// What every front end runs first: the checks above for this process, and
@@ -369,6 +416,31 @@ mod tests {
         let mut v: Vec<_> = all(tmp.path()).into_iter().filter(|(k, _)| *k != "DATA_DIR").collect();
         v.push(("DATA_DIR", local.join("Temp").join("vmm")));
         assert!(check_with(vars(&v), true, &r).is_ok());
+    }
+
+    #[test]
+    fn the_kits_shared_rules_apply_too() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = real(tmp.path());
+        // Another app's folder under %LOCALAPPDATA% or %APPDATA%, on any drive.
+        for bad in ["/Users/someone/AppData/Local/Other App/data", "/Users/someone/AppData/Roaming/x"] {
+            let mut v: Vec<_> = all(tmp.path()).into_iter().filter(|(k, _)| *k != "DATA_DIR").collect();
+            v.push(("DATA_DIR", bad.into()));
+            let err = check_with(vars(&v), true, &r).unwrap_err();
+            assert_eq!(err.code, ErrorCode::ScratchRefused, "{bad}");
+        }
+        // A folder named like the installed app's, even in the temp folder.
+        let mut v: Vec<_> = all(tmp.path()).into_iter().filter(|(k, _)| *k != "DATA_DIR").collect();
+        v.push(("DATA_DIR", tmp.path().join(RELEASE_FOLDER).join("data")));
+        assert!(check_with(vars(&v), true, &r).is_err());
+        // A dev build never uses it either, scratch or not.
+        let named = [("DATA_DIR", tmp.path().join(RELEASE_FOLDER))];
+        assert_eq!(check_with(vars(&named), false, &r).unwrap_err().code, ErrorCode::ScratchRefused);
+        // Scratch's value is this file's to decide, and secrets never go to
+        // a keychain in scratch.
+        let mut v = all(tmp.path());
+        v.push(("SECRETS", "keychain".into()));
+        assert!(check_with(vars(&v), true, &r).is_err());
     }
 
     #[test]

@@ -19,6 +19,9 @@ pub mod host;
 pub mod http;
 pub mod journal;
 pub mod scratch;
+// The app kit's scratch guard, copied byte-identical (scratch-guard.sha256).
+#[rustfmt::skip]
+mod scratch_guard;
 pub mod settings;
 pub mod setups;
 pub mod smf_update;

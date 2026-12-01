@@ -137,6 +137,12 @@ try {
 } finally {
     if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 }
+# On CI the pictures go where the workflow uploads them, pass or fail.
+if ($env:RUNNER_TEMP) {
+    $shots = Join-Path $env:RUNNER_TEMP 'smoke'
+    New-Item -ItemType Directory -Force $shots | Out-Null
+    Get-ChildItem $work -Filter *.png | ForEach-Object { Copy-Item $_.FullName (Join-Path $shots "minimize-$($_.Name)") }
+}
 "Screenshots: $work"
 if ($failed) { exit 1 }
 exit 0
