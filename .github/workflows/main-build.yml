@@ -29,7 +29,8 @@ concurrency:
 jobs:
   build:
     name: Build
-    runs-on: windows-latest
+    # Pinned, as CI's verify job is (desktop app standard, section 9).
+    runs-on: windows-2025
     timeout-minutes: 45
     steps:
       - name: Check out repository
@@ -37,8 +38,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # rust-toolchain.toml pins the fleet's Rust, as in CI.
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustc --version
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
 
       - name: Install Inno Setup
         shell: pwsh
@@ -47,7 +58,11 @@ jobs:
             choco install innosetup --no-progress -y
           }
 
-      # Before the stamp, so the tests see the committed version.
+      # Before the stamp: the stamped +main.<sha7> version is not a release
+      # version, and the tests should see the committed one.
+      - name: Release check
+        run: just release-check
+
       - name: Test
         run: cargo test --workspace --locked
 
