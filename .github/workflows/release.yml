@@ -21,7 +21,8 @@ concurrency:
 jobs:
   package:
     name: Package
-    runs-on: windows-latest
+    # Pinned, as CI's verify job is (desktop app standard, section 9).
+    runs-on: windows-2025
     timeout-minutes: 40
     steps:
       - name: Only from main
@@ -33,6 +34,25 @@ jobs:
 
       - name: Check out repository
         uses: actions/checkout@v7
+
+      # rust-toolchain.toml pins the fleet's Rust, as in CI. Before the
+      # version step, whose cargo metadata would otherwise pull it in itself.
+      - name: Install Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustc --version
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      # The version agrees in Cargo.toml, every member and Cargo.lock before
+      # anything is tagged.
+      - name: Release check
+        run: just release-check
 
       - name: Read the version and refuse one already released
         id: version
@@ -51,9 +71,6 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw "A release named $tag already exists (perhaps a draft). Delete it or bump the version." }
           $global:LASTEXITCODE = 0
           "tag=$tag" >> $env:GITHUB_OUTPUT
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
 
       - name: Install Inno Setup
         shell: pwsh
