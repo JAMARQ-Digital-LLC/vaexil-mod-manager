@@ -2,3 +2,6 @@
 *.ico binary
 *.png binary
 *.ttf binary
+# The app kit's scratch guard is copied byte-identical; its record hashes LF files.
+crates/engine/src/scratch_guard/** text eol=lf
+crates/engine/scratch-guard.sha256 text eol=lf

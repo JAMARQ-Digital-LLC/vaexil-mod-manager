@@ -77,10 +77,11 @@ function Click($window, $control) {
 
 $failed = $false
 # A failed check saves a picture of the window (only this window, through
-# PrintWindow, never the screen) for CI to upload.
+# PrintWindow, never the screen) for CI to upload, and so does the end of
+# the run, so a passing run shows what the window looked like.
 $shots = if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP 'smoke' } else { Join-Path ([IO.Path]::GetTempPath()) "vaexil-mm-clicks-$PID" }
 $script:shotWindow = $null
-function Save-Shot($label) {
+function Save-Shot($label, $prefix = 'fail') {
     if (-not $script:shotWindow) { return }
     try {
         $h = [IntPtr]$script:shotWindow.Current.NativeWindowHandle
@@ -92,7 +93,7 @@ function Save-Shot($label) {
         $g.ReleaseHdc($hdc); $g.Dispose()
         New-Item -ItemType Directory -Force $shots | Out-Null
         $name = ($label -replace '[^A-Za-z0-9]+', '-').Trim('-')
-        $bmp.Save((Join-Path $shots "fail-$name.png")); $bmp.Dispose()
+        $bmp.Save((Join-Path $shots "$prefix-$name.png")); $bmp.Dispose()
     } catch { "  (no screenshot: $_)" }
 }
 
@@ -436,6 +437,7 @@ try {
     }
     Click $window (Find-Control $window 'Close settings')
     Start-Sleep -Milliseconds 400
+    Save-Shot 'end of run' 'clicks'
 } finally {
     if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 }
