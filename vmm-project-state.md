@@ -19,32 +19,9 @@ The working state around the plan page and the docs. The plan page holds the roa
 
 - **History moved off the plan page (2026-11-23).** Finished work, the dated ledger and completed setup now live in `vmm-history.md`; the plan page's Done tab keeps the last two weeks and links to it (agentic-instructions `docs/project-plan-artifact.md`, "Where history lives").
 - Stage 00 (direction, ADR-0034) and stage 01 (repo, read-only first window, #1) are done.
-- Stage 02, in progress since 2026-11-13, in four PRs:
-  1. Mods view grouped by type, with on/off switches. #12, merged 2026-11-13 as 118506b. The app's first write.
-  2. Edit sheet per mod: options (`modOptions`) and a type override kept in the app's own `settings.json`. #14, merged 2026-11-13 as d43e161, after two Codex findings were fixed.
-  3. Load order view: drag or Up/Down, Auto-sort by `loadBefore`/`loadAfter`, broken-rule warnings, and "replaced by" markers on both views. A draft until Save. Merged 2026-11-13 as #16 (7615d18), after two Codex findings were fixed (npm range semantics, stale file lists).
-  4. Setups as profiles with compatibility passes (ADR 0003 section 7): a known-good baseline, small themed batches, each tested (deploy, log, play) and marked good, which joins the baseline, or bad, which is turned off in one step. Then Play (deploy if changed, then start HITMAN through Steam) and Deploy, both blocked while HITMAN3.exe or Deploy.exe runs. Merged 2026-11-13 as #17 (ba4145d), after two Codex findings were fixed.
 - Scope widened 2026-11-13: a multi-game mod manager that any LLM can operate (Claude, Gemini, GPT, local models). ADR 0003 (`docs/adr/0003-headless-engine-and-llm-interfaces.md`, accepted 2026-11-13 with the owner's decisions) adds a `vmm-engine` crate that every front end calls, backends as their own crates (SMF now, Cyberpunk 2077 later), one versioned JSON schema, a `vmm` CLI with `--json`, a stdio MCP server (`vmm mcp`), plan-then-apply for every change, and JSON logs and diagnosis. The owner's order (2026-11-13): finish stage 02 (PR 3 and PR 4) first. Then the ADR sequence: engine, CLI, MCP, then logs and diagnosis with old stage 03 folded in; SMF features onto the engine; Steam Play via `vmm play` (old 05); SMF updates as an engine job (old 04); first release (old 06); then the deploy engine, the `mo2` backend and Cyberpunk. No intended users for now: builds stay unsigned until the owner decides, and the owner wants automatic updates on JASON-PC from the jamarq-releases feed. AI tools stay read-only until the user asks for a specific change. Setup outside VMM (PATH, AI app registration) happens from the window's Settings. Deploys for other games use hard links with a ledger, plus an `mo2` backend for existing MO2 setups, so Modlist Launcher can later be absorbed. Each backend states its `nativeMods` status explicitly.
-- ADR 0003 steps, 2026-11-13:
-  - E1 engine extraction: #18, merged as aac710c.
-  - E2 the `vmm` CLI and the JSON contract (plan then apply, `schema/` diffed in CI, Settings "Add the command line to my PATH"): #19, merged as 497f649 after nine rounds of Codex findings, all about a plan describing exactly what applying writes.
-  - E3 `vmm mcp` (stdio MCP server, read tools, `plan_change`/`apply_plan`, the "Let AI tools make changes" switch, off by default, the journal, "Connect an AI app" commands): #20, merged as 077966f.
-  - E4 event logs, deploy reports (the Report sheet), `diagnose`/Copy diagnostics, crash records: #21, merged as ca259c9.
-  - E5 setups, the compatibility pass, auto-sort and deploy on the CLI and MCP: #22, merged as 4f9e885.
-  - Fleet: the "App consolidation opportunities" session assessed this pattern for the other apps (https://claude.ai/artifact/HQtktHuqKPrehPUDhPaohk): a shared kit copied from VMM's crates, Keeplight as pilot. Nothing assigned. A Claude-in-the-app use (explaining SMF errors) is recorded as maybe later.
-  - E6 Steam's Play button (owner's go 2026-11-13, with the addition that Play offers to play the last deployed build instead of deploying): #24, merged as a971dd2 after five Codex findings were fixed. Ported Modlist Launcher's launch-options editor; Steam runs `vaexil-mod-manager.exe --steam-play -- %command%`; `vmm play [--deploy --yes | --no-deploy]`. The owner said: no install until E6 and E7 are done.
-  - E7 keeping SMF current (owner's go 2026-11-13): #25, merged as d34a990 after six rounds of Codex findings (rollback order and partial restores, an exclusive `smf-updating` marker refreshed atomically that makes Deploy and Play wait, rechecking processes before installing, the window refusing to close mid-update, holding when GitHub's newest 30 releases don't reach the installed one, `Deploy.exe` in the deploy fingerprint, a failed stale-thumbs set-aside stopping the deploy). WinHTTP (no HTTP/TLS crates), SMF's updater mirrored in `backend-smf/src/update.rs`, GitHub's SHA-256 required, backups in `smf-backups`, learned versions in `smf-versions.json`, a daily check when the window opens on a real install, and a stale `cleanThumbs.dat` set aside before a deploy (read with SMF's own `h6xtea.exe`). Tested end to end into a fake game: the real 2.33.45 Release.zip (181 MB) downloaded, verified and installed in about 30 s.
-  - After E7, 2026-11-13/14 (owner's go):
-    - #27 Settings as cards with state badges and accent-outlined confirm panels (f9b7dd2). The owner's Steam connect had silently missed its second click.
-    - #28 short mod list, schema 2 (1071fa1): `list_mods` was 629,000 characters because one mod has 1,833 options; it now counts options. `get_mod` shows at most 100, with `optionSearch` and `optionsLeftOut`. The MCP runtime got timers (rmcp panicked on disconnect).
-    - #29 easy AI connect (1fb9b1d): Settings finds Claude Code, Gemini CLI and Codex CLI (PATH, `~\.local\bin`, `%APPDATA%\npm`, the Claude desktop app's own copy), and offers Connect/Remove through each app's own command, Check, Test it or Copy a test request, a "last reached" line from `mcp.client_seen`, and a Requests to try card.
-  - E8 self-update and first release (owner's go 2026-11-14), done:
-    - #35 (14a4f0c): the app reads `vaexil-mod-manager-latest/release.json` (WinHTTP; a 404 before the first release means nothing newer). It accepts only installers from the feed's own `vaexil-mod-manager-v*` releases with a 64-hex SHA-256, verifies the download, and runs it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /relaunch=1`, then quits. The installer reopens the app.
-    - It is refused during a deploy or an SMF update, rechecked just before closing (Codex P1). The feed is checked daily on a real install. `vmm update check` / `vmm update --yes`.
-    - #36 bumped to 0.2.0 (608909f); tag v0.2.0. Release https://github.com/JAMARQ-Digital-LLC/vaexil-mod-manager/releases/tag/v0.2.0 published 2026-11-14 16:27Z; the feed points at it (SHA-256 18258f0a…797d, matches SHA256SUMS).
-    - Verified end to end: an installed 0.1.0 showed the notice, updated from its own Settings (closed 11:28:01, reopened 11:28:03 local), and both installed exes are byte-identical to the release.
-    - Governance: agentic-instructions#441 (registry and deployment readiness) and jamarq-releases#15 (README), both merged 2026-11-14.
-  - Next: the QA tour's usability cards B to D (the tour's U1 to U3) before E9, if the owner agrees (see Next Up); then E9 deploy engine, `mo2` and Cyberpunk (a multi-session stage; start fresh, waits on the owner's go).
+- Stage 02 and ADR 0003 steps E1 to E8 are done (2026-11-13 and 14; detail in history): v0.2.0 is released and the app updates itself from the jamarq-releases feed.
+- Next: the QA tour's usability cards B to D (the tour's U1 to U3) before E9, if the owner agrees (see Next Up); then E9 deploy engine, `mo2` and Cyberpunk (a multi-session stage; start fresh, waits on the owner's go).
 - Old stages 03 to 06 now sit inside the ADR 0003 sequence (see above). The old repo `JAMARQ-Digital-LLC/vaexil-simple-mod-framework` is archived, and its Dependabot #24 closed, after the app's first deploy on this PC.
 
 ## Active Task State & Known Regressions
@@ -115,7 +92,7 @@ Order (owner, 2026-11-18: "go with current defaults"): B to D before E9 (A, main
 
 ### B. Undo and confirm for one-click actions
 
-The tour's U1, its first priority because it protects mod setups. S1 Delete setup removes it at once (confirm, or an Undo notice; `crates/app/src/gui/wire.rs`). S3 Use replaces the current mods without a word (offer to save them as a setup first). P1 "Start with every mod off" can't be undone (save the mods that were on when a pass starts, offer to put them back when it ends). P2 End pass hides what the pass found (show which batches were good and bad; not in the tour's grouping, added here). ST3 "Put Steam's launch options back" acts at once (the same confirm panel as Connect). X1 A broken `config.json` has no way back (offer "Restore the copy from <time>" from `config-backups`). Any new write updates `docs/safety-model.md` in the same PR. Source: QA tour, 2026-11-14.
+The tour's U1: one-click actions that delete or replace get a confirm or a way back, first priority because it protects mod setups. Brief: `docs/feature-briefs/undo-and-confirm.md`
 
 ### C. Big libraries
 
@@ -127,7 +104,7 @@ The tour's U3. S2 setup and batch text fields aren't themed (light grey on the d
 
 ### E. Plain words and notices you can act on
 
-The tour's U4, which can ride along with E9. M1 the SMF badge shows a hash for an unknown version. M2 a broken manifest shows raw parser output (say what to do, parser text behind a disclosure). D1 unrecognised deploy warnings read oddly ("Other warning", explanation under each). D2 a failed deploy's report doesn't say what failed (show the last log lines). PL1 the non-Steam Play message uses "from Folder" and sits far from Play. ST2 times shown in UTC (show local time). ST4 "Check" should say "Check connection". ST5 the AI tools card leads with `vmm mcp` jargon and the changes switch (plain words, then Connect, test, and the switch last). ST8 no "Waiting for <app>…" state after copying a test request. X2 the SMF download page is plain text (a button). M7 the update notice can't be clicked (open the update card). Source: QA tour, 2026-11-14.
+The tour's U4, which can ride along with E9: plain words in badges, warnings, reports and Settings, and notices you can act on. Brief: `docs/feature-briefs/plain-words-and-notices.md`
 
 ### F. Screen readers
 
