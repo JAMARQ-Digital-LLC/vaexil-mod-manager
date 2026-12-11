@@ -1,6 +1,7 @@
 # Vaexil Mod Manager project state
 
 Plan artifact: https://claude.ai/artifact/HBDVnjvCrkyQsY7Bak28Dm
+Atlas plan: vmm-plan.md
 
 History: vmm-history.md
 
